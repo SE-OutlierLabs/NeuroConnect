@@ -20,10 +20,17 @@ const passwordSchema = z
 const emailSchema = z.string().email().toLowerCase();
 const otpCodeSchema = z.string().regex(/^\d{6}$/, 'Code must be 6 digits');
 
+const mobileNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^(03\d{9}|\+923\d{9})$/, 'Mobile number must be 03XXXXXXXXX or +923XXXXXXXXX')
+  .transform((n) => (n.startsWith('+92') ? n : '+92' + n.slice(1)));
+
 const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   display_name: z.string().trim().min(2).max(50),
+  mobile_number: mobileNumberSchema.optional(),
   role: z.enum(['mentee', 'mentor']).default('mentee'),
   // FR1.1 / DR3: only adults (18+) may register.
   age_confirmed: z.literal(true, { error: 'You must confirm that you are 18 or older' }),
@@ -44,6 +51,7 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 const publicUserSelect = {
   user_id: true,
   email: true,
+  mobile_number: true,
   display_name: true,
   role: true,
   email_verified: true,
@@ -66,8 +74,7 @@ router.post('/register', authLimiter, async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
-  const { email, password, display_name, role } = parsed.data;
-
+  const { email, password, display_name, role, mobile_number } = parsed.data;
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return res.status(409).json({ error: 'Email is already registered' });
 
@@ -76,12 +83,16 @@ router.post('/register', authLimiter, async (req, res) => {
   let user;
   try {
     user = await prisma.user.create({
-      data: { email, password_hash, display_name, role },
+      data: { email, mobile_number, password_hash, display_name, role },
       select: publicUserSelect,
     });
   } catch (err) {
     // Two simultaneous registrations for the same email: the DB unique index wins.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      const target = String(err.meta?.target ?? '');
+      if (target.includes('mobile_number')) {
+        return res.status(409).json({ error: 'Mobile number is already registered' });
+      }
       return res.status(409).json({ error: 'Email is already registered' });
     }
     throw err;
@@ -224,6 +235,7 @@ router.get('/me', requireAuth, async (req, res) => {
     select: {
       user_id: true,
       email: true,
+      mobile_number:true,
       display_name: true,
       role: true,
       email_verified: true,

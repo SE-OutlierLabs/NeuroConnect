@@ -70,6 +70,7 @@ enum OtpPurpose {
 model User {
   user_id        Int           @id @default(autoincrement())
   email          String        @unique
+  mobile_number  String?       @unique
   password_hash  String
   display_name   String
   role           Role          @default(mentee)

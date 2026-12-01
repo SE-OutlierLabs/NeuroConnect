@@ -6,7 +6,7 @@ import { Button, Card, ErrorMessage, Input, Spinner } from '../components/ui'
 
 // Roles a person can choose when registering.
 type Role = 'mentee' | 'mentor'
-type Errors = Partial<Record<'name' | 'email' | 'password' | 'confirm' | 'age', string>>
+type Errors = Partial<Record<'name' | 'email' | 'mobile' | 'password' | 'confirm' | 'age', string>>
 
 // Options shown in the role picker.
 const ROLES: { value: Role; title: string; text: string }[] = [
@@ -21,6 +21,7 @@ export default function Register() {
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [mobile, setMobile] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [role, setRole] = useState<Role>('mentee')
@@ -39,6 +40,10 @@ export default function Register() {
     const n = name.trim()
     if (n.length < 2 || n.length > 50) e.name = 'Enter a name between 2 and 50 characters.'
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) e.email = 'Enter a valid email address.'
+    const cleanMobile = mobile.trim()
+    if (cleanMobile && !/^(03\d{9}|\+923\d{9})$/.test(cleanMobile)) {
+      e.mobile = 'Enter a valid number (03XXXXXXXXX or +923XXXXXXXXX).'
+    }
     if (password.length < 8) e.password = 'Use at least 8 characters.'
     else if (new TextEncoder().encode(password).length > 72) e.password = 'Use at most 72 characters.'
     if (confirm !== password) e.confirm = 'Passwords do not match.'
@@ -59,6 +64,7 @@ export default function Register() {
       const cleanEmail = email.trim().toLowerCase() // the server stores emails in lowercase
       const res = await post<{ otp_sent: boolean }>('/auth/register', {
         email: cleanEmail,
+        mobile_number: mobile.trim() || undefined,
         password,
         display_name: name.trim(),
         role,
@@ -118,6 +124,7 @@ export default function Register() {
           </fieldset>
 
           <Input label="Display name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
+          <Input label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel" placeholder="e.g. 03001234567" value={mobile} onChange={(e) => setMobile(e.target.value)} error={errors.mobile} />
           <Input label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
           <Input label="Password" type={type} autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
           <Input label="Confirm password" type={type} autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />

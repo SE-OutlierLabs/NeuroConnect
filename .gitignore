@@ -12,3 +12,5 @@ coverage/
 
 server/uploads/
 cookies.txt
+qa-tests/test-results/
+qa-tests/playwright-report/

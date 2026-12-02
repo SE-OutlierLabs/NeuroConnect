@@ -12,7 +12,7 @@ const router = Router();
 
 // bcrypt only uses the first 72 BYTES of a password, so reject anything longer
 // instead of silently truncating it.
-const passwordSchema = z
+export const passwordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
   .refine((p) => Buffer.byteLength(p, 'utf8') <= 72, 'Password must be at most 72 characters');

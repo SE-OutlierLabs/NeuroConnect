@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { logAudit } from '../lib/audit.js';
 import { requireAuth, requireRoles, requireVerifiedEmail } from '../middleware/auth.js';
 
 const router = Router();
@@ -33,6 +34,9 @@ const idParam = z.coerce.number().int().positive();
 
 const searchSchema = z.object({
   q: z.string().trim().max(100).optional(),
+  expertise: z.string().trim().max(100).optional(),
+  available: z.literal('true').optional(),
+  sort: z.enum(['availability', 'name', 'newest']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -96,16 +100,33 @@ router.post('/apply', requireAuth, requireVerifiedEmail, requireRoles('mentor'),
   });
 });
 
-// GET /api/mentors?q=adhd&page=1&limit=20  (mentees search approved mentors)
+// GET /api/mentors?q=adhd&expertise=focus&available=true&sort=name&page=1&limit=20
+// (mentees search approved mentors)
 router.get('/', requireAuth, requireVerifiedEmail, requireRoles('mentee'), async (req, res) => {
   const parsed = searchSchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
-  const { q, page, limit } = parsed.data;
+  const { q, expertise, available, sort, page, limit } = parsed.data;
 
+  // Accepted mentees per mentor, only needed to filter or sort by availability.
+  // Mentors with no accepted mentees are not listed, so they count as 0.
+  const loads =
+    available || sort === 'availability'
+      ? await prisma.matchRequest.groupBy({
+          by: ['mentor_id'],
+          where: { status: 'accepted' },
+          _count: { _all: true },
+        })
+      : [];
+  const loadByMentor = new Map(loads.map((l) => [l.mentor_id, l._count._all]));
+  const fullMentorIds = loads.filter((l) => l._count._all >= MAX_ACTIVE_MENTEES).map((l) => l.mentor_id);
+
+  // Filtering happens in the query, so `total` counts only the matching mentors.
   const where: Prisma.MentorProfileWhereInput = {
     verification_status: 'approved',
     user: { account_status: 'active' },
+    ...(expertise ? { expertise_summary: { contains: expertise, mode: 'insensitive' } } : {}),
+    ...(available ? { user_id: { notIn: fullMentorIds } } : {}),
     ...(q
       ? {
           OR: [
@@ -117,21 +138,35 @@ router.get('/', requireAuth, requireVerifiedEmail, requireRoles('mentee'), async
       : {}),
   };
 
+  const select = {
+    mentor_profile_id: true,
+    user_id: true,
+    bio: true,
+    expertise_summary: true,
+    user: { select: { user_id: true, display_name: true } },
+  } satisfies Prisma.MentorProfileSelect;
+  const skip = (page - 1) * limit;
+
+  // The database cannot order by "accepted mentees only", so sort here and then cut out the page.
+  // Mentors with the same load stay in profile order.
+  if (sort === 'availability') {
+    const all = await prisma.mentorProfile.findMany({ where, select, orderBy: { mentor_profile_id: 'asc' } });
+    all.sort((a, b) => (loadByMentor.get(a.user_id) ?? 0) - (loadByMentor.get(b.user_id) ?? 0));
+    return res.json({ mentors: all.slice(skip, skip + limit), page, limit, total: all.length });
+  }
+
+  // The second key keeps pages stable when two mentors share a name or a date.
+  // "Newest" means the newest account: profiles have no creation date of their own.
+  const orderBy: Prisma.MentorProfileOrderByWithRelationInput[] =
+    sort === 'name'
+      ? [{ user: { display_name: 'asc' } }, { mentor_profile_id: 'asc' }]
+      : sort === 'newest'
+        ? [{ user: { created_at: 'desc' } }, { mentor_profile_id: 'desc' }]
+        : [{ mentor_profile_id: 'asc' }];
+
   const [total, mentors] = await Promise.all([
     prisma.mentorProfile.count({ where }),
-    prisma.mentorProfile.findMany({
-      where,
-      select: {
-        mentor_profile_id: true,
-        user_id: true,
-        bio: true,
-        expertise_summary: true,
-        user: { select: { user_id: true, display_name: true } },
-      },
-      orderBy: { mentor_profile_id: 'asc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
+    prisma.mentorProfile.findMany({ where, select, orderBy, skip, take: limit }),
   ]);
 
   res.json({ mentors, page, limit, total });
@@ -300,5 +335,70 @@ router.patch(
     res.json({ message: `Match request ${parsed.data.decision}`, match: updated });
   }
 );
+// PATCH /api/mentors/connections/:matchId/end
+router.patch(
+  '/connections/:matchId/end',
+  requireAuth,
+  requireVerifiedEmail,
+  async (req, res) => {
+    const matchId = idParam.safeParse(req.params.matchId);
+    if (!matchId.success) {
+      return res.status(400).json({ error: 'Invalid match ID' });
+    }
 
+    const userId = req.session.userId!;
+
+    const match = await prisma.matchRequest.findFirst({
+      where: {
+        match_id: matchId.data,
+        OR: [{ mentee_id: userId }, { mentor_id: userId }],
+      },
+    });
+
+    if (!match) {
+      return res.status(404).json({ error: 'Connection not found' });
+    }
+
+    const ended = await prisma.$transaction(async (tx) => {
+      const result = await tx.matchRequest.updateMany({
+        where: {
+          match_id: matchId.data,
+          status: 'accepted',
+          OR: [{ mentee_id: userId }, { mentor_id: userId }],
+        },
+        data: {
+          status: 'ended',
+          ended_at: new Date(),
+          ended_by: userId,
+        },
+      });
+
+      if (result.count === 0) return false;
+
+      await logAudit(
+        {
+          actorId: userId,
+          action: 'connection_ended',
+          targetTable: 'MATCH_REQUEST',
+          targetId: matchId.data,
+        },
+        tx
+      );
+
+      return true;
+    });
+
+    if (!ended) {
+      return res.status(409).json({
+        error: 'This connection is not active or has already ended',
+      });
+    }
+
+    const updated = await prisma.matchRequest.findUnique({
+      where: { match_id: matchId.data },
+    });
+
+    return res.json({ message: 'Connection ended', match: updated });
+  }
+);
 export default router;

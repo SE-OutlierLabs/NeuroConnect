@@ -24,6 +24,6 @@ export const loginLimiter = limiter({
 // Registration, OTP verification, resend, forgot/reset password.
 export const authLimiter = limiter({
   windowMs: FIFTEEN_MIN,
-  limit: 20,
+  limit: Number(process.env.AUTH_RATE_LIMIT_MAX) || 20,
   message: 'Too many requests. Please wait a few minutes and try again.',
 });

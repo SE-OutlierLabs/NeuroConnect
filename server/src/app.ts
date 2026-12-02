@@ -10,7 +10,7 @@ import mentorRoutes from './routes/mentor.routes.js';
 import messageRoutes from './routes/message.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
-
+import profileRoutes from './routes/profile.routes.js';
 const isProd = process.env.NODE_ENV === 'production';
 
 export function createApp(opts: { store?: session.Store } = {}) {
@@ -72,7 +72,7 @@ export function createApp(opts: { store?: session.Store } = {}) {
   app.use('/api', messageRoutes);
   app.use('/api', reportRoutes);
   app.use('/api/mentors', uploadRoutes);
-
+  app.use('/api/profile', profileRoutes);
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });

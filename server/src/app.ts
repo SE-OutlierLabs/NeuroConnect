@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import mentorRoutes from './routes/mentor.routes.js';
 import messageRoutes from './routes/message.routes.js';
+import reportRoutes from './routes/report.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -68,7 +69,8 @@ export function createApp(opts: { store?: session.Store } = {}) {
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/mentors', mentorRoutes);
-  //app.use('/api', messageRoutes);
+  app.use('/api', messageRoutes);
+  app.use('/api', reportRoutes);
   app.use('/api/mentors', uploadRoutes);
 
   app.use('/api', (_req, res) => {

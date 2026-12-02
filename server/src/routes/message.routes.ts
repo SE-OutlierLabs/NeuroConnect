@@ -9,9 +9,6 @@ const sendSchema = z.object({
   content: z.string().min(1).max(2000),
 });
 
-const reportSchema = z.object({
-  reason: z.string().min(5).max(500),
-});
 
 // POST /api/matches/:matchId/messages
 router.post('/matches/:matchId/messages', requireAuth, async (req, res) => {
@@ -58,27 +55,5 @@ router.get('/matches/:matchId/messages', requireAuth, async (req, res) => {
   res.json({ messages });
 });
 
-// POST /api/messages/:messageId/report
-router.post('/messages/:messageId/report', requireAuth, async (req, res) => {
-  const messageId = Number(req.params.messageId);
-  if (Number.isNaN(messageId)) return res.status(400).json({ error: 'Invalid message ID' });
-
-  const parsed = reportSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-
-  const reporterId = req.session.userId!;
-  const message = await prisma.message.findUnique({ where: { message_id: messageId } });
-  if (!message) return res.status(404).json({ error: 'Message not found' });
-
-  const report = await prisma.report.create({
-    data: {
-      message_id: messageId,
-      reported_by: reporterId,
-      reason: parsed.data.reason,
-    },
-  });
-
-  res.status(201).json({ message: 'Report submitted', report });
-});
 
 export default router;

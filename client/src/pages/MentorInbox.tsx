@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { get, patch, ApiError } from '../api'
 import { Button, Card, ErrorMessage, Page, Spinner } from '../components/ui'
 
@@ -91,9 +92,20 @@ export default function MentorInbox() {
                 </Button>
               </div>
             ) : (
-              <span className={`rounded-full px-3 py-1 text-sm font-medium capitalize ${badge[r.status]}`}>
-                {r.status}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className={`rounded-full px-3 py-1 text-sm font-medium capitalize ${badge[r.status]}`}>
+                  {r.status}
+                </span>
+
+                {r.status === 'accepted' && (
+                  <Link
+                    to={`/chat/${r.match_id}`}
+                    className="font-medium text-accent underline underline-offset-4"
+                  >
+                    Message
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         </Card>

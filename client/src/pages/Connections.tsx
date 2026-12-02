@@ -50,7 +50,20 @@ export default function Connections() {
               <h3 className="font-semibold">{c.mentor.display_name}</h3>
               <p className="text-xs text-muted">Requested {new Date(c.requested_at).toLocaleDateString()}</p>
             </div>
-            <span className={`rounded-full px-3 py-1 text-sm font-medium capitalize ${badge[c.status]}`}>{c.status}</span>
+            <div className="flex items-center gap-3">
+              <span className={`rounded-full px-3 py-1 text-sm font-medium capitalize ${badge[c.status]}`}>
+                {c.status}
+              </span>
+
+              {c.status === 'accepted' && (
+                <Link
+                  to={`/chat/${c.match_id}`}
+                  className="font-medium text-accent underline underline-offset-4"
+                >
+                  Message
+                </Link>
+              )}
+            </div>
           </div>
         </Card>
       ))}

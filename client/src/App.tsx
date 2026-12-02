@@ -17,6 +17,8 @@ import AdminMentors from './pages/AdminMentors'
 import AuditLog from './pages/AuditLog'
 import NotAllowed from './pages/NotAllowed'
 import NotFound from './pages/NotFound'
+import Profile from './pages/Profile'
+
 
 function Home() {
   const { user, loading } = useAuth()
@@ -38,6 +40,10 @@ export default function App() {
             <Route path="/verify-otp" element={<VerifyOtp />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            {/* Profile (all authenticated roles) */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/profile" element={<Profile />} />
+            </Route>
 
             {/* Mentee */}
             <Route element={<ProtectedRoute roles={['mentee']} />}>

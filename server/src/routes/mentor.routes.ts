@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { logAudit } from '../lib/audit.js';
 import { requireAuth, requireRoles, requireVerifiedEmail } from '../middleware/auth.js';
 
 const router = Router();
@@ -334,5 +335,70 @@ router.patch(
     res.json({ message: `Match request ${parsed.data.decision}`, match: updated });
   }
 );
+// PATCH /api/mentors/connections/:matchId/end
+router.patch(
+  '/connections/:matchId/end',
+  requireAuth,
+  requireVerifiedEmail,
+  async (req, res) => {
+    const matchId = idParam.safeParse(req.params.matchId);
+    if (!matchId.success) {
+      return res.status(400).json({ error: 'Invalid match ID' });
+    }
 
+    const userId = req.session.userId!;
+
+    const match = await prisma.matchRequest.findFirst({
+      where: {
+        match_id: matchId.data,
+        OR: [{ mentee_id: userId }, { mentor_id: userId }],
+      },
+    });
+
+    if (!match) {
+      return res.status(404).json({ error: 'Connection not found' });
+    }
+
+    const ended = await prisma.$transaction(async (tx) => {
+      const result = await tx.matchRequest.updateMany({
+        where: {
+          match_id: matchId.data,
+          status: 'accepted',
+          OR: [{ mentee_id: userId }, { mentor_id: userId }],
+        },
+        data: {
+          status: 'ended',
+          ended_at: new Date(),
+          ended_by: userId,
+        },
+      });
+
+      if (result.count === 0) return false;
+
+      await logAudit(
+        {
+          actorId: userId,
+          action: 'connection_ended',
+          targetTable: 'MATCH_REQUEST',
+          targetId: matchId.data,
+        },
+        tx
+      );
+
+      return true;
+    });
+
+    if (!ended) {
+      return res.status(409).json({
+        error: 'This connection is not active or has already ended',
+      });
+    }
+
+    const updated = await prisma.matchRequest.findUnique({
+      where: { match_id: matchId.data },
+    });
+
+    return res.json({ message: 'Connection ended', match: updated });
+  }
+);
 export default router;

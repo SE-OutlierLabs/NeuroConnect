@@ -143,7 +143,7 @@ router.get('/', requireAuth, requireVerifiedEmail, requireRoles('mentee'), async
     user_id: true,
     bio: true,
     expertise_summary: true,
-    user: { select: { user_id: true, display_name: true } },
+    user: { select: { user_id: true, display_name: true, communication_prefs: true } },
   } satisfies Prisma.MentorProfileSelect;
   const skip = (page - 1) * limit;
 
@@ -256,7 +256,7 @@ router.get('/suggested', requireAuth, requireVerifiedEmail, requireRoles('mentee
       user_id: true,
       bio: true,
       expertise_summary: true,
-      user: { select: { display_name: true } },
+      user: { select: { display_name: true, communication_prefs: true } },
     },
   });
 

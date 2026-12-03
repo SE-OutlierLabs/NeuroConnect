@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { ApiError, get, post } from '../api'
+import { readPrefs } from '../commPrefs'
 import { Button, Card, ErrorMessage, Input, Page, Spinner } from '../components/ui'
 
-// A mentor as returned by GET /mentors.
+// A mentor as returned by GET /mentors. communication_prefs is null when they have not set any.
 type Mentor = {
   mentor_profile_id: number
   user_id: number
   bio: string
   expertise_summary: string
-  user: { display_name: string }
+  user: { display_name: string; communication_prefs?: unknown }
 }
 // A suggested mentor also carries their current mentee count and why they were suggested.
 type Suggested = Mentor & { active_mentee_count: number; reason: string }
@@ -62,12 +63,20 @@ function MentorCard({
   note?: string
   onConnect: () => void
 }) {
+  const prefs = readPrefs(mentor.user.communication_prefs)
+  const pill = 'rounded-full border border-white/70 bg-white/60 px-2.5 py-0.5 text-xs text-muted'
   return (
     <Card className="mb-4">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-lg font-semibold">{mentor.user.display_name}</h3>
           {label && <p className="text-xs text-muted">{label}</p>}
+          {(prefs.contact || prefs.reply) && (
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {prefs.contact && <span className={pill}>Contact: {prefs.contact}</span>}
+              {prefs.reply && <span className={pill}>Replies: {prefs.reply}</span>}
+            </div>
+          )}
         </div>
         <Button onClick={onConnect} disabled={requested || connecting}>
           {requested ? 'Requested' : connecting ? 'Sending...' : 'Connect'}
@@ -75,6 +84,7 @@ function MentorCard({
       </div>
       <p className="mt-3 text-sm"><span className="font-medium">Expertise:</span> {mentor.expertise_summary}</p>
       <p className="mt-1 text-sm text-muted">{mentor.bio}</p>
+      {prefs.note && <p className="mt-1 text-xs text-muted">Their note: {prefs.note}</p>}
       {note && <p role="alert" className="mt-3 text-sm text-danger">{note}</p>}
     </Card>
   )

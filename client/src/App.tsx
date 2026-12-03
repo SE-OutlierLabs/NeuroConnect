@@ -15,6 +15,7 @@ import MentorStatus from './pages/MentorStatus'
 import MentorInbox from './pages/MentorInbox'
 import AdminMentors from './pages/AdminMentors'
 import AuditLog from './pages/AuditLog'
+import CommPrefs from './pages/CommPrefs'
 import NotAllowed from './pages/NotAllowed'
 import NotFound from './pages/NotFound'
 import Profile from './pages/Profile'
@@ -43,6 +44,7 @@ export default function App() {
             {/* Profile (all authenticated roles) */}
             <Route element={<ProtectedRoute />}>
               <Route path="/profile" element={<Profile />} />
+              <Route path="/settings/communication" element={<CommPrefs />} />
             </Route>
 
             {/* Mentee */}

@@ -34,6 +34,11 @@ export default function Layout() {
     Profile
   </NavLink>
 )}
+          {user && (
+            <NavLink to="/settings/communication" className={({ isActive }) => (isActive ? 'font-medium text-accent underline underline-offset-4' : 'text-muted hover:text-ink')}>
+              Communication
+            </NavLink>
+          )}
           <span className="ml-auto flex items-center gap-4 text-sm">
             {/* Logged in: show the name and Log out. Logged out: show Log in and Register. */}
             {user ? (

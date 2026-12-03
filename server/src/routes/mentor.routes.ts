@@ -401,4 +401,28 @@ router.patch(
     return res.json({ message: 'Connection ended', match: updated });
   }
 );
+
+// DELETE /api/mentors/connections/:matchId  (a mentee takes back their own pending request)
+router.delete(
+  '/connections/:matchId',
+  requireAuth,
+  requireVerifiedEmail,
+  requireRoles('mentee'),
+  async (req, res) => {
+    const matchId = idParam.safeParse(req.params.matchId);
+    if (!matchId.success) return res.status(400).json({ error: 'Invalid match ID' });
+
+    // Atomic: only deletes if the request is mine and STILL pending, so a cancel that races
+    // with the mentor's accept cannot remove an accepted connection.
+    const result = await prisma.matchRequest.deleteMany({
+      where: { match_id: matchId.data, mentee_id: req.session.userId!, status: 'pending' },
+    });
+    if (result.count === 0) {
+      return res.status(409).json({ error: 'This request is no longer pending' });
+    }
+
+    res.json({ message: 'Request cancelled' });
+  }
+);
+
 export default router;

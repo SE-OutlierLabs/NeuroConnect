@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { get, patch, ApiError } from '../api'
+import { api, get, patch, ApiError } from '../api'
 import { Button, Card, ErrorMessage, Page, Spinner } from '../components/ui'
 
 type Status = 'pending' | 'accepted' | 'declined' | 'ended'
@@ -53,6 +53,28 @@ export default function Connections() {
       } else {
         setError(err)
       }
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  // Take back a pending request. The row disappears; if the mentor answered meanwhile (409), show why.
+  async function cancelRequest(matchId: number) {
+    if (busyId !== null) return
+
+    setBusyId(matchId)
+    setError(null)
+
+    try {
+      await api(`/mentors/connections/${matchId}`, { method: 'DELETE' })
+      setConfirmId(null)
+      setSent((rows) => rows && rows.filter((r) => r.match_id !== matchId))
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setConfirmId(null)
+        load()
+      }
+      setError(err)
     } finally {
       setBusyId(null)
     }
@@ -128,6 +150,28 @@ export default function Connections() {
                   onClick={() => setConfirmId(c.match_id)}
                 >
                   End connection
+                </Button>
+              )}
+            </div>
+          )}
+
+          {c.status === 'pending' && (
+            <div className="mt-4">
+              {confirmId === c.match_id ? (
+                <div className="rounded-xl border border-danger/30 p-3">
+                  <p className="mb-3 text-sm">Are you sure you want to cancel this request?</p>
+                  <div className="flex gap-2">
+                    <Button variant="danger" disabled={busyId !== null} onClick={() => cancelRequest(c.match_id)}>
+                      {busyId === c.match_id ? 'Cancelling...' : 'Yes, cancel request'}
+                    </Button>
+                    <Button variant="secondary" disabled={busyId !== null} onClick={() => setConfirmId(null)}>
+                      Keep request
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button variant="secondary" disabled={busyId !== null} onClick={() => setConfirmId(c.match_id)}>
+                  Cancel request
                 </Button>
               )}
             </div>

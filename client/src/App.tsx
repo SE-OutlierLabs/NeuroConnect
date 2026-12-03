@@ -18,6 +18,7 @@ import AuditLog from './pages/AuditLog'
 import NotAllowed from './pages/NotAllowed'
 import NotFound from './pages/NotFound'
 import Profile from './pages/Profile'
+import Chat from './pages/Chat'
 
 
 function Home() {
@@ -49,6 +50,11 @@ export default function App() {
             <Route element={<ProtectedRoute roles={['mentee']} />}>
               <Route path="/search" element={<Search />} />
               <Route path="/connections" element={<Connections />} />
+            </Route>
+
+            {/* Chat (mentee and mentor) */}
+            <Route element={<ProtectedRoute roles={['mentee', 'mentor']} />}>
+              <Route path="/chat/:matchId" element={<Chat />} />
             </Route>
 
             {/* Mentor */}

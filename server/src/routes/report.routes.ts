@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { logAudit } from '../lib/audit.js';
+import { invalidateUserSessions } from '../lib/sessions.js';
 import {
   requireAuth,
   requireVerifiedEmail,
@@ -238,6 +239,7 @@ router.get(
           message: {
             select: {
               message_id: true,
+              match_id: true,
               content: true,
               sent_at: true,
               is_hidden: true,
@@ -258,7 +260,17 @@ router.get(
         return res.status(404).json({ error: 'Report not found' });
       }
 
-      return res.status(200).json({ report });
+      // How many other reports the same message has (helps the moderator judge it).
+      const other_reports_count = await prisma.report.count({
+        where: {
+          message_id: report.message_id,
+          report_id: { not: report.report_id },
+        },
+      });
+
+      return res.status(200).json({
+        report: { ...report, match_id: report.message.match_id, other_reports_count },
+      });
     } catch (error) {
       console.error('Failed to fetch report details:', error);
 
@@ -269,10 +281,10 @@ router.get(
   }
 );
 
-// PATCH /api/moderation/reports/:reportId/review
+// PATCH /api/moderation/reports/:reportId  body { action: 'resolve' | 'dismiss' }
 // Resolve or dismiss a report.
 router.patch(
-  '/moderation/reports/:reportId/review',
+  '/moderation/reports/:reportId',
   requireAuth,
   requireVerifiedEmail,
   requireRoles('admin', 'moderator'),
@@ -285,11 +297,11 @@ router.patch(
       return res.status(400).json({ error: 'Invalid report ID' });
     }
 
-    const decisionSchema = z.object({
-      decision: z.enum(['resolved', 'dismissed']),
+    const actionSchema = z.object({
+      action: z.enum(['resolve', 'dismiss']),
     });
 
-    const parsed = decisionSchema.safeParse(req.body);
+    const parsed = actionSchema.safeParse(req.body);
 
     if (!parsed.success) {
       return res.status(400).json({
@@ -298,7 +310,7 @@ router.patch(
     }
 
     const moderatorId = req.session.userId!;
-    const { decision } = parsed.data;
+    const decision = parsed.data.action === 'resolve' ? 'resolved' : 'dismissed';
 
     try {
       const result = await prisma.$transaction(async (tx) => {
@@ -366,9 +378,9 @@ router.patch(
   }
 );
 
-// PATCH /api/moderation/messages/:messageId/hide
+// POST /api/moderation/messages/:messageId/hide
 // Hide a message that has been reported.
-router.patch(
+router.post(
   '/moderation/messages/:messageId/hide',
   requireAuth,
   requireVerifiedEmail,
@@ -456,9 +468,9 @@ router.patch(
   }
 );
 
-// PATCH /api/moderation/users/:userId/suspend
-// Suspend a user and record the action in the audit log.
-router.patch(
+// POST /api/moderation/users/:userId/suspend
+// Suspend a user, log them out everywhere and record the action in the audit log.
+router.post(
   '/moderation/users/:userId/suspend',
   requireAuth,
   requireVerifiedEmail,
@@ -475,7 +487,7 @@ router.patch(
     const moderatorId = req.session.userId!;
 
     if (userId.data === moderatorId) {
-      return res.status(400).json({
+      return res.status(403).json({
         error: 'You cannot suspend your own account',
       });
     }
@@ -537,6 +549,14 @@ router.patch(
         });
       }
 
+      // End every session of the suspended user. requireAuth would block them on the
+      // next request anyway, so a failure here is logged but does not undo the suspension.
+      try {
+        await invalidateUserSessions(userId.data);
+      } catch (sessionError) {
+        console.error('Failed to end sessions of suspended user:', sessionError);
+      }
+
       return res.status(200).json({
         message: 'User suspended successfully',
       });
@@ -550,4 +570,4 @@ router.patch(
   }
 );
 
-    export default router;
+export default router;

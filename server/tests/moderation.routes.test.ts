@@ -183,11 +183,19 @@ describe('S2: Moderation API', () => {
       'First message for moderation testing'
     );
     expect(details.body.report.reporter.user_id).toBe(reporterId);
+    expect(details.body.report.match_id).toBe(matchId);
+    expect(details.body.report.other_reports_count).toBe(0);
+
+    // 3b. An unknown action is rejected.
+    await moderatorAgent
+      .patch(`/api/moderation/reports/${firstReportId}`)
+      .send({ action: 'banana' })
+      .expect(400);
 
     // 4. Resolve the first report.
     const resolved = await moderatorAgent
-      .patch(`/api/moderation/reports/${firstReportId}/review`)
-      .send({ decision: 'resolved' })
+      .patch(`/api/moderation/reports/${firstReportId}`)
+      .send({ action: 'resolve' })
       .expect(200);
 
     expect(resolved.body.report.status).toBe('resolved');
@@ -196,21 +204,21 @@ describe('S2: Moderation API', () => {
 
     // 5. Dismiss the second report.
     const dismissed = await moderatorAgent
-      .patch(`/api/moderation/reports/${secondReportId}/review`)
-      .send({ decision: 'dismissed' })
+      .patch(`/api/moderation/reports/${secondReportId}`)
+      .send({ action: 'dismiss' })
       .expect(200);
 
     expect(dismissed.body.report.status).toBe('dismissed');
 
     // 6. Prevent a finalized report from being reviewed again.
     await moderatorAgent
-      .patch(`/api/moderation/reports/${firstReportId}/review`)
-      .send({ decision: 'dismissed' })
+      .patch(`/api/moderation/reports/${firstReportId}`)
+      .send({ action: 'dismiss' })
       .expect(409);
 
     // 7. Hide a reported message.
     await moderatorAgent
-      .patch(`/api/moderation/messages/${secondMessageId}/hide`)
+      .post(`/api/moderation/messages/${secondMessageId}/hide`)
       .expect(200);
 
     const hiddenMessage = await prisma.message.findUnique({
@@ -221,12 +229,12 @@ describe('S2: Moderation API', () => {
 
     // 8. Prevent hiding the same message twice.
     await moderatorAgent
-      .patch(`/api/moderation/messages/${secondMessageId}/hide`)
+      .post(`/api/moderation/messages/${secondMessageId}/hide`)
       .expect(409);
 
     // 9. Suspend the reported message sender.
     await moderatorAgent
-      .patch(`/api/moderation/users/${senderId}/suspend`)
+      .post(`/api/moderation/users/${senderId}/suspend`)
       .expect(200);
 
     const suspendedUser = await prisma.user.findUnique({
@@ -237,8 +245,8 @@ describe('S2: Moderation API', () => {
 
     // 10. Prevent moderators from suspending themselves.
     await moderatorAgent
-      .patch(`/api/moderation/users/${moderatorId}/suspend`)
-      .expect(400);
+      .post(`/api/moderation/users/${moderatorId}/suspend`)
+      .expect(403);
 
     // 11. Verify audit entries were created.
     const auditEntries = await prisma.auditLog.findMany({

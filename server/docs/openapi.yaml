@@ -165,7 +165,8 @@ paths:
         "401":
           description: Not authenticated
 
-  /mentors/upload:
+ 
+  /mentors/verification-doc:
     post:
       summary: Upload a mentor verification document
       tags: [Mentors]
@@ -177,13 +178,13 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [file]
+              required: [document]
               properties:
-                file:
+                document:
                   type: string
                   format: binary
       responses:
-        "200":
+        "201":
           description: File stored. Returns a key to pass as `verification_doc_key` on POST /mentors/apply.
           content:
             application/json:
@@ -197,6 +198,9 @@ paths:
           description: No file, wrong MIME type, or file too large
         "401":
           description: Not authenticated
+        "403":
+          description: Email not verified or user is not a mentor
+
 
 components:
   securitySchemes:

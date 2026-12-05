@@ -18,6 +18,10 @@ const transporter = process.env.SMTP_HOST
       host: process.env.SMTP_HOST,
       port: smtpPort,
       secure: smtpPort === 465,
+      // Fail within seconds if the host blocks the mail port, instead of hanging the sign-up request.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,

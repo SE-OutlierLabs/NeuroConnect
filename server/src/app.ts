@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import session from 'express-session';
@@ -78,6 +80,18 @@ export function createApp(opts: { store?: session.Store } = {}) {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
+
+  // In production this service also serves the built client (client/dist), so the site and the API
+  // share one address: no CORS, and the session cookie stays first-party (phones are strict about that).
+  const clientDist = path.resolve(__dirname, '../../client/dist');
+  if (isProd && fs.existsSync(path.join(clientDist, 'index.html'))) {
+    app.use(express.static(clientDist));
+    // Any other GET (for example a refresh on /search) gets the app, which then shows the right page.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
+  }
 
   // Global error handler (Express 5 forwards rejected async handlers here).
   // Never leak stack traces or internals to the client.

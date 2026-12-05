@@ -5,8 +5,15 @@ import { useAuth, homeFor } from '../auth'
 const linksFor = (role?: string): [string, string][] => {
   if (role === 'mentee') return [['/search', 'Find a mentor'], ['/connections', 'My connections']]
   if (role === 'mentor') return [['/inbox', 'Requests'], ['/mentor/status', 'My application']]
-  if (role === 'admin') return [['/admin/mentors', 'Mentor applications'], ['/admin/audit-log', 'Audit log']]
-  if (role === 'moderator') return [['/admin/mentors', 'Mentor applications']]
+  if (role === 'admin') return [
+    ['/admin/mentors', 'Mentor applications'],
+    ['/moderation/reports', 'Reports'],
+    ['/admin/audit-log', 'Audit log'],
+  ]
+  if (role === 'moderator') return [
+    ['/admin/mentors', 'Mentor applications'],
+    ['/moderation/reports', 'Reports'],
+  ]
   return []
 }
 

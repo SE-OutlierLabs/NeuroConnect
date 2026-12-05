@@ -15,6 +15,8 @@ import MentorStatus from './pages/MentorStatus'
 import MentorInbox from './pages/MentorInbox'
 import AdminMentors from './pages/AdminMentors'
 import AuditLog from './pages/AuditLog'
+import ModReports from './pages/ModReports'
+import ModReportDetail from './pages/ModReportDetail'
 import CommPrefs from './pages/CommPrefs'
 import NotAllowed from './pages/NotAllowed'
 import NotFound from './pages/NotFound'
@@ -70,6 +72,14 @@ export default function App() {
             <Route element={<ProtectedRoute roles={['admin', 'moderator']} />}>
               <Route path="/admin/mentors" element={<AdminMentors />} />
             </Route>
+
+            {/* Moderator and Admin */}
+            <Route element={<ProtectedRoute roles={['moderator', 'admin']} />}>
+              <Route path="/moderation/reports" element={<ModReports />} />
+              <Route path="/moderation/reports/:id" element={<ModReportDetail />} />
+            </Route>
+
+            {/* Admin only */}
             <Route element={<ProtectedRoute roles={['admin']} />}>
               <Route path="/admin/audit-log" element={<AuditLog />} />
             </Route>

@@ -28,7 +28,7 @@ renumbered where routes moved (e.g. cancel/end connection joined the same group)
 
 | # | Requirement | Screen | Endpoint(s) | Test case |
 |---|---|---|---|---|
-| 15 | A user can register with a mobile number (optional, unique, normalized to +92 format) | `Register.tsx` | `POST /api/auth/register` (`mobile_number` field) | **No automated test yet** — not covered in `qa-tests` or any Vitest file. Manual: register with `03001234567`, confirm it's stored as `+923001234567`; register the same number again, confirm `409` |
+| 15 | A user can register with a mobile number (optional, unique, normalized to +92 format) | `Register.tsx` | `POST /api/auth/register` (`mobile_number` field) | Playwright: `qa-tests/tests/register-mobile.spec.ts` ||
 | 16 | A mentee can narrow mentor search by availability, expertise keyword, and sort order | `Search.tsx` | `GET /api/mentors?available=&expertise=&sort=` | **No automated test yet.** Manual: filter by `available=true` with a full mentor, confirm they're excluded; `sort=banana` returns `400` |
 | 17 | Either party in an accepted connection can message the other, paginated, only while the connection is active or ended | `Chat.tsx` | `POST /matches/:matchId/messages`, `GET /matches/:matchId/messages` | **No automated test yet** — no Vitest file and no Playwright spec cover messaging. This is a real gap worth raising with Areej (S3) and Sufyan (S5) |
 | 18 | A user can report a message from a chat they're actually part of; duplicates and self-reports are blocked | `Chat.tsx` (report form) | `POST /api/messages/:messageId/report` | Automated: `report.routes.test.ts` ("S15: Message reporting") |

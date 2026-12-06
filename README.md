@@ -1,181 +1,331 @@
 # NeuroConnect
 
-NeuroConnect is a mobile-first web platform that connects neurodivergent adults with vetted mentors.
-Stack: React + Express + PostgreSQL. Software Engineering project, The Outliers.
+NeuroConnect is a mobile-first web platform that connects neurodivergent adults (18+) with vetted mentors for peer support.
 
-## Sprint 1 scope
+**Team:** The Outliers  
+**Stack:** React, Express, PostgreSQL
 
-Sprint 1 delivers the four items set by our instructor (this differs from the sprint plan in the SRS):
+## Project Scope
 
-| # | Feature | What works |
-|---|---|---|
-| 1 | Login / Register / Forgot password / OTP | Register with the 18+ confirmation, verify email with a 6-digit code, log in, reset a forgotten password |
-| 2 | Admin approval for mentors | A mentor applies, an admin approves or rejects (a reason is required to reject), every decision goes to the audit log |
-| 3 | Search mentor | Search approved mentors by name, bio or expertise, plus a suggested list ranked by mentor availability |
-| 4 | Connect with mentor | A mentee sends a request, the mentor accepts or declines, and a mentor can have at most 3 accepted mentees |
+NeuroConnect supports account management, mentor discovery, connections, and communication between mentees and mentors.
 
-Messaging and reporting belong to Sprint 2. The code is in `server/src/routes/message.routes.ts`, but its routes are switched off in `server/src/app.ts`.
+| Feature | Description |
+|---|---|
+| Login and registration | Register with 18+ confirmation, verify email using a 6-digit OTP, and log in |
+| Password recovery | Request a password reset and set a new password |
+| Mentor approval | Admins review mentor applications and approve or reject them with a reason |
+| Mentor search | Search approved mentors by name, bio, or expertise and view suggested mentors |
+| Connections | Mentees send connection requests; mentors accept or decline them |
+| Messaging | Mentees and mentors communicate through chat after connecting |
+| Message reporting | Users can report messages for moderator review |
+| Report handling | Moderators review and handle submitted reports |
+| Connection management | Users can end an existing connection |
+| Profile and password management | Users can manage their profile and change their password |
+| Communication preferences | Users can manage their communication preferences |
+| Audit log | Admins can view recorded administrative actions |
 
-## Tech stack
+## Tech Stack
 
 | Part | Technology |
 |---|---|
 | Client | Vite, React 19, TypeScript, react-router-dom, Tailwind CSS 4 |
-| Server | Node.js, Express 5, TypeScript, Prisma ORM, zod, bcryptjs, express-session (sessions stored in PostgreSQL), rate limiting, nodemailer, multer |
+| Server | Node.js, Express 5, TypeScript, Prisma ORM, zod, bcryptjs, express-session, rate limiting, nodemailer, multer |
 | Database | PostgreSQL |
-| Tests | vitest, supertest |
+| Tests | Vitest, Supertest, Playwright |
 
-## Project structure
+## Project Structure
 
-```
+```text
 NeuroConnect/
-  client/            React app (one file per page in src/pages)
+  client/            React application
+    src/pages/       Application pages
+    src/components/  Reusable UI components
   server/
-    prisma/          schema, migrations, seed script
-    src/routes/      auth, admin, mentor, upload (and message, disabled) routes
-    src/middleware/  login, verified-email and role checks
-    docs/            openapi.yaml, matching-rules.md, traceability.md
-    tests/           automated tests
-  .env.example       copy this to server/.env
-  CHANGES.md         what the Sprint 1 hardening changed and what the frontend must know
+    prisma/          Schema, migrations, seed script
+    src/routes/      API route files
+    src/middleware/  Authentication and role checks
+    docs/            OpenAPI and project documentation
+    tests/           Automated server tests
+  .env.example       Environment variable template
+  CHANGES.md         Project change notes
 ```
 
-## Getting started
+## Getting Started
 
 ### 1. Requirements
 
-- Node.js 20 or newer (with npm)
-- PostgreSQL, running locally, with an empty database (for example `neuroconnect`)
+- Node.js 20 or newer, with npm
+- PostgreSQL running locally
 - Git
 
-### 2. Clone
+### 2. Clone the Repository
 
 ```bash
 git clone https://github.com/SE-OutlierLabs/NeuroConnect
 cd NeuroConnect
 ```
 
-### 3. Configure the server
+### 3. Configure the Server
 
-Copy the example file to `server/.env` and edit it:
+Copy the example environment file to `server/.env`.
+
+**Windows PowerShell:**
+
+```powershell
+copy .env.example server\.env
+```
+
+**macOS / Linux:**
 
 ```bash
-# Windows PowerShell
-copy .env.example server\.env
-
-# macOS / Linux
 cp .env.example server/.env
 ```
 
-Set at least these values in `server/.env`:
+Set the following values in `server/.env`:
 
 | Variable | Meaning |
 |---|---|
-| `DATABASE_URL` | Your PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/neuroconnect` |
-| `SESSION_SECRET` | Any long random string |
+| `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/neuroconnect` |
+| `SESSION_SECRET` | A long random secret string |
 | `CLIENT_URL` | `http://localhost:5173` |
 | `PORT` | `4000` |
 
-The `SMTP_*` values can stay empty in development (see "Email and OTP codes" below).
+The `SMTP_*` values can remain empty during local development. See the Email and OTP section below.
 
-### 4. Set up the server and database
+### 4. Install Server Dependencies and Set Up the Database
 
 ```bash
 cd server
 npm install
-npx prisma migrate dev     # creates the tables
+npx prisma migrate dev
 npx prisma generate
-npm run db:seed            # adds the test accounts
+npm run db:seed
 ```
 
-### 5. Run the server
+The migration command creates the database tables. The seed command adds the development test data.
+
+### 5. Start the Server
+
+From the `server` directory:
 
 ```bash
-npm run dev                # http://localhost:4000
+npm run dev
 ```
 
-Open http://localhost:4000/api/health. You should see `{"status":"ok","database":"connected"}`.
+The server runs at:
 
-### 6. Run the client
+```text
+http://localhost:4000
+```
 
-In a second terminal:
+To check the server, open:
+
+```text
+http://localhost:4000/api/health
+```
+
+A successful response shows that the server and database are connected.
+
+### 6. Install and Start the Client
+
+Open a second terminal:
 
 ```bash
 cd client
 npm install
-npm run dev                # http://localhost:5173
+npm run dev
 ```
 
-The client forwards every `/api` request to the server on port 4000, so you do not need any extra CORS or cookie setup. Keep both terminals running.
+The client runs at:
 
-## Test accounts
+```text
+http://localhost:5173
+```
 
-`npm run db:seed` creates these accounts. The password for all of them is `Password123!`.
+Keep both the client and server terminals running while using the application.
 
-| Role | Email | Use it for |
+The client forwards `/api` requests to the server on port 4000.
+
+## Test Accounts
+
+Run the seed command to create the development accounts. The password for all seeded accounts is `Password123!`.
+
+| Role | Email | Purpose |
 |---|---|---|
-| Admin | `admin@neuroconnect.local` | Reviewing mentor applications, audit log |
-| Mentor (approved) | `mentor.approved@neuroconnect.local` | Inbox, accepting and declining requests |
-| Mentor (pending) | `mentor.pending@neuroconnect.local` | Being approved or rejected by the admin |
-| Mentee | `mentee@neuroconnect.local` | Search, suggested mentors, connect |
+| Admin | `admin@neuroconnect.local` | Mentor application review and audit log |
+| Approved mentor | `mentor.approved@neuroconnect.local` | Mentor inbox and accepted connections |
+| Pending mentor | `mentor.pending@neuroconnect.local` | Mentor application status and review |
+| Mentee | `mentee@neuroconnect.local` | Mentor search, connections, and messaging |
+| Moderator | `moderator@neuroconnect.local` | Report review and handling |
 
-## Email and OTP codes
+**Moderator login**
 
-Register and forgot-password send a 6-digit code by email. In development you do not need working email. If `SMTP_HOST` is empty (or sending fails), the server prints the code in its terminal:
+- Email: `moderator@neuroconnect.local`
+- Password: `Password123!`
 
-```
+The moderator account is available through the Sprint 2 seed data.
+
+## Seeded Demo Data
+
+The database seed includes:
+
+- An accepted chat connection between the seeded mentee and mentor Ayesha K.
+- Six messages in that conversation.
+- One open report on the WhatsApp message.
+
+These records can be used to demonstrate the messaging and moderation workflows.
+
+## Email and OTP Codes
+
+Registration and password recovery use a 6-digit code sent by email.
+
+During local development, working email credentials are not required. If `SMTP_HOST` is empty or email delivery fails, the server prints the OTP in its terminal.
+
+Example:
+
+```text
 [DEV OTP] To: you@example.com | Purpose: verify_email | Code: 123456
 ```
 
-Type that code on the OTP or reset page. Codes expire after 10 minutes, a new code can be requested once per minute, and 5 wrong guesses burn the code.
+Enter the displayed code on the verification or password-reset page.
 
-To send real emails in development, point the `SMTP_*` values at [Ethereal](https://ethereal.email) or a local [Mailpit](https://mailpit.axllent.org). Some networks block outbound SMTP (port 587); the console fallback works anyway.
+Codes expire after 10 minutes. A new code can be requested once per minute, and five incorrect attempts invalidate the code.
 
-## Try the whole Sprint 1 flow
+For email testing, configure the `SMTP_*` variables using a service such as [Ethereal](https://ethereal.email) or [Mailpit](https://mailpit.axllent.org).
 
-1. Register a new mentee at `/register` (tick the 18+ box), enter the code from the server terminal, and you are logged in.
-2. Log in as `mentor.pending@neuroconnect.local`. Open the application status page.
-3. Log in as `admin@neuroconnect.local`, open **Mentor applications**, approve the mentor, then open **Audit log** to see the entry.
-4. Log in as the mentee (`mentee@neuroconnect.local`), search for a mentor and press Connect.
-5. Log in as the mentor (`mentor.approved@neuroconnect.local`), open **Requests** and accept or decline.
+## Sprint 2 Walkthrough
 
-## Tests
+### 1. Send a Message as a Mentee
+
+1. Start the client and server.
+2. Log in using `mentee@neuroconnect.local`.
+3. Open **My connections**.
+4. Select the accepted connection with Ayesha K.
+5. Select **Message** to open the chat.
+6. Enter a message and send it.
+7. Confirm that the message appears in the conversation.
+
+### 2. Report a Message
+
+1. Log in as the seeded mentee.
+2. Open the chat with Ayesha K.
+3. Locate the WhatsApp message.
+4. Use the report action provided for that message.
+5. Complete the report form and submit it.
+6. Confirm that the report is submitted successfully.
+
+### 3. Handle a Report as a Moderator
+
+1. Log out of the mentee account.
+2. Log in using the moderator account:
+   - Email: `moderator@neuroconnect.local`
+   - Password: `Password123!`
+3. Open the report-management area.
+4. Locate the open report on the WhatsApp message.
+5. Open its details and review the reported message.
+6. Use the available moderation action to handle the report.
+7. Confirm that the report status is updated.
+
+### 4. End a Connection
+
+1. Log in as a user with an existing accepted connection.
+2. Open **My connections** or the relevant connection page.
+3. Locate the connection you want to end.
+4. Select the end-connection action.
+5. Confirm the action if the application asks for confirmation.
+6. Verify that the connection is no longer shown as active.
+
+### 5. Change Your Password
+
+1. Log in to your account.
+2. Open **Profile** or **Settings**.
+3. Select the change-password option.
+4. Enter the required password information.
+5. Submit the form.
+6. Confirm that the password-change operation succeeds.
+
+## Running Automated Tests
+
+### Server Tests
+
+From the server directory:
 
 ```bash
 cd server
 npm test
 ```
 
-The tests use your local database, so run the migrations first. The current automated test checks that two simultaneous accept and decline requests cannot both succeed.
+Run the database migrations before running tests.
 
-## API documentation
+### Playwright Tests
 
-- `server/docs/openapi.yaml`: request and response details for the auth endpoints
-- `server/docs/matching-rules.md`: how suggested mentors are ranked and how the 3-mentee cap works
-- `server/docs/traceability.md`: requirement, screen, endpoint and test for each Sprint 1 feature
+Playwright is used for browser-based end-to-end testing.
 
-Roles are `mentee`, `mentor`, `admin` and `moderator`. Every error response looks like `{ "error": "message" }`.
+Run the Playwright test suite with:
+
+```bash
+npx playwright test
+```
+
+Run this command from the directory containing the Playwright configuration.
+
+## API Documentation
+
+The server documentation is located in `server/docs/`.
+
+- `openapi.yaml`: API endpoint documentation.
+- `matching-rules.md`: Mentor suggestion and matching rules.
+- `traceability.md`: Requirement-to-screen, endpoint, and test mapping.
+
+## Deployment
+
+For deployment instructions, refer to [docs/deployment.md](docs/deployment.md).
+
+## User Roles
+
+The application uses four roles:
+
+- `mentee`
+- `mentor`
+- `admin`
+- `moderator`
+
+API error responses use the following general structure:
+
+```json
+{
+  "error": "message"
+}
+```
 
 ## Troubleshooting
 
-| Problem | Fix |
+| Problem | Possible Solution |
 |---|---|
-| Browser shows HTTP 502 for `/api/...` | The server is not running. Start it with `npm run dev` in `server`. |
-| `prisma migrate dev` says "Drift detected" and mentions the `session` table | The server creates that table itself. Run `npx prisma migrate reset` (this wipes your local data), then `npm run db:seed`. |
-| Type errors about `@prisma/client` | Run `npx prisma generate` in `server`. |
-| Login says the email is not verified | Use the 6-digit code from the server terminal on the OTP page. |
-| Seeded pending mentor gets "not allowed" | Your database has an old seed. Run `npx prisma migrate reset`, then `npm run db:seed`. |
-| Port 4000 or 5173 is already in use | Close the old terminal or change `PORT` in `server/.env`. |
-| Login keeps asking for credentials | Open the app at `http://localhost:5173` (not through another address) so the cookie is sent. |
+| Browser shows HTTP 502 for `/api/...` | Make sure the server is running on port 4000 |
+| Prisma reports missing generated client types | Run `npx prisma generate` from `server` |
+| Login says the email is not verified | Enter the OTP printed in the server terminal |
+| Port 4000 or 5173 is already in use | Stop the process using the port or configure another port |
+| Login keeps asking for credentials | Open the application at `http://localhost:5173` |
+| Database migration reports drift | Check the migration state before resetting. `npx prisma migrate reset` deletes local database data |
 
-## Working on the project
+## Contributing
 
-- Never push to `main`. Create a branch (`git checkout -b feat/short-name`), commit, push and open a Pull Request. Fill in the PR template.
-- Pull `main` at the start of each work session: `git pull origin main`.
-- Each client page is its own file in `client/src/pages/`. Only edit the files you own.
-- Use `client/src/api.ts` for every API call; it sends the login cookie and turns server errors into readable messages.
-- Keep comments short and in plain language, like the existing code.
+- Do not push directly to `main`.
+- Create a feature branch before making changes.
+- Pull the latest `main` before starting work.
+- Commit your changes and push your branch.
+- Open a Pull Request for review and merging.
+- Avoid editing files assigned to another team member without coordination.
+- Use the shared API helper for client-side API requests.
 
 ## Team
 
-The Outliers: Abdulrehman Lodhi (tech lead), Soha Ali, Sawera (QA), Areej, Muhammad Sufyan Sohail, Fahad Faisal.
+**The Outliers**
+
+- Abdulrehman Lodhi
+- Soha Ali
+- Sawera
+- Areej Fatima
+- Muhammad Sufyan Sohail
+- Fahad Faisal

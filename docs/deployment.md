@@ -13,6 +13,18 @@ cross-site cookie problems (phones are strict about those).
 | Database | [Neon](https://neon.com) free PostgreSQL | free |
 | Emails | [Brevo](https://www.brevo.com) SMTP relay (300 emails a day) | free |
 
+## The live site
+
+The deployed app is at **https://neuroconnect-qb06.onrender.com**.
+
+- The `-qb06` ending was added by Render because the plain name `neuroconnect` was already taken. Render
+  picks the suffix, so on a new service always copy the address shown at the top of the service page. The
+  address in the examples below is only an example and is not ours.
+- The first visit after the site has been idle takes about half a minute (measured: 34 seconds for the first
+  request). Open it a minute before a demo.
+- The database was filled once with the demo accounts (step 4). Registration, the 6-digit codes and
+  "forgot password" send real emails through Brevo.
+
 ## Know the limits of the free plans
 
 - **The site sleeps** after 15 minutes without visitors. The first visit afterwards takes about a minute
@@ -40,10 +52,29 @@ cross-site cookie problems (phones are strict about those).
    **SMTP login** shown on that page. The key is not your account password.
 4. You will use: host `smtp-relay.brevo.com`, port `2525`, the login, the key, and your verified sender.
 
+Notes from setting it up:
+
+- In Brevo the **Settings** menu is at the **bottom left**. **SMTP & API → SMTP** tab shows the server, a
+  port (587, the default) and the **SMTP login** (it ends in `@smtp-brevo.com`; it is not your own email).
+  Use port **2525** in Render anyway: Brevo accepts it, and Render's free tier blocks 587.
+- Generate a **standard** SMTP key (not a short one, not a key from the API keys tab) and copy it at once;
+  it is shown only once. If it is lost, generate a new one and replace `SMTP_PASS` in Render.
+- The sender address is shown as "From" on every code email and replies go to it, so use a project address
+  rather than a personal one. `EMAIL_FROM` may be either `NeuroConnect <address@example.com>` or just the
+  address; the address part must exactly match a verified sender in Brevo.
+- Emails sent "from" a free webmail address can land in spam. Check there when testing.
+- Render applies the new settings only after it restarts: save with the option that deploys, or use
+  **Manual Deploy**.
+
 ## 3. The website and API (Render)
 
 1. Sign up at render.com with your GitHub account and allow access to the NeuroConnect repository.
-2. **New → Web Service**, pick the repository and the `main` branch, instance type **Free**.
+2. **New → Web Service**, pick the repository and the `main` branch, instance type **Free**. The repository
+   belongs to the SE-OutlierLabs GitHub organization, so when GitHub asks to install the Render app, choose that
+   organization and select only the NeuroConnect repository (an owner can approve it).
+   Render may ask for a **payment card** to verify the account even for the Free instance. A debit card
+   (a virtual Visa debit card worked for us, with a small balance on it) was accepted and the Free instance
+   is not charged. Keep the instance type on **Free**, and check the **Billing** page afterwards.
 3. Fill in:
 
 | Setting | Value |
@@ -64,7 +95,7 @@ the build needs them. The start command also applies any new database migrations
 | `NODE_ENV` | `production` |
 | `DATABASE_URL` | the Neon connection string from step 1 |
 | `SESSION_SECRET` | a long random text, for example the output of `openssl rand -hex 32` |
-| `CLIENT_URL` | the address Render gives your service, for example `https://neuroconnect.onrender.com` (set it after the first deploy, then redeploy) |
+| `CLIENT_URL` | the exact address shown at the top of your Render service page, with no trailing slash (ours is `https://neuroconnect-qb06.onrender.com`). Set it after the first deploy |
 | `SMTP_HOST` | `smtp-relay.brevo.com` |
 | `SMTP_PORT` | `2525` |
 | `SMTP_USER` | the SMTP login from step 2 |
@@ -115,11 +146,21 @@ fine for coursework; do not put real personal data in them. Running the seed twi
 Merging into `main` redeploys automatically. Changing an environment variable restarts the service. New
 database migrations are applied by the start command.
 
+## Other hosts
+
+- **Railway** was tried and not used. Its builder needs a `package.json` in the project root (this project
+  keeps the client and server in sub-folders), and its Free, Trial and Hobby plans
+  [block outbound SMTP](https://docs.railway.com/networking/outbound-networking), so emails would have to go
+  through Brevo's web API instead of SMTP. Its free credit is also small ($1 a month after a $5, 30-day trial),
+  and services stop when it runs out.
+- **Gmail's own SMTP** cannot be used on Render's free tier, because it only uses the blocked ports 465 and 587.
+
 ## Troubleshooting
 
 | What you see | Likely cause |
 |---|---|
 | The first page takes a minute | The free service was asleep. Wait, or open the site before a demo |
+| The address keeps loading or never answers | You may be using the example address, which is not yours. Copy the exact address from the top of your Render service page (it can end in a suffix such as `-qb06`) |
 | Registering says the code could not be sent | The Brevo settings are wrong, the sender is not verified, or the mail port is blocked. Check the Render logs for `[mailer] Failed to send OTP email` |
 | Build fails with `tsc: not found` or `prisma: not found` | The build command is missing `--include=dev` |
 | Login works but you are logged out on refresh | `NODE_ENV` is not `production`, or `CLIENT_URL` is wrong, or the site is opened over plain `http://` |
